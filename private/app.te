@@ -48,11 +48,6 @@ get_prop(appdomain, dck_prop)
 get_prop(appdomain, persist_wm_debug_prop)
 get_prop(appdomain, persist_sysui_builder_extras_prop)
 
-# Allow ART to be configurable via device_config properties
-# (ART "runs" inside the app process)
-get_prop(appdomain, device_config_runtime_native_prop)
-get_prop(appdomain, device_config_runtime_native_boot_prop)
-
 # Allow the heap dump ART plugin to the count of sessions waiting for OOME
 get_prop(appdomain, traced_oome_heap_session_count_prop)
 
@@ -427,13 +422,6 @@ allow appdomain shared_relro_file:file r_file_perms;
 # Allow apps to read/execute installed binaries
 allow appdomain apk_data_file:dir { open getattr read search ioctl lock };
 allow appdomain apk_data_file:file { getattr open read ioctl lock map x_file_perms };
-# Allow watch & watch_reads for now, but audit to see if they're actually used.
-allow appdomain apk_data_file:dir { watch watch_reads };
-allow appdomain apk_data_file:file { watch watch_reads };
-userdebug_or_eng(`
-  auditallow appdomain apk_data_file:dir { watch watch_reads };
-  auditallow appdomain apk_data_file:file { watch watch_reads };
-')
 
 # /data/resource-cache
 allow appdomain resourcecache_data_file:file r_file_perms;
@@ -535,3 +523,23 @@ neverallow {
     appdomain
     -device_as_webcam
 } video_device:chr_file { read write };
+
+# Prevent calling inotify on APKs. This can be used as a side channel
+# to observer app launches, so it must be disallowed. b/231587164
+# Gate by targetSdkVersion to avoid breaking existing apps.
+neverallow {
+  appdomain
+  -untrusted_app_25
+  -untrusted_app_27
+  -untrusted_app_29
+  -untrusted_app_30
+  -untrusted_app_32
+} apk_data_file:dir { watch watch_reads };
+neverallow {
+  appdomain
+  -untrusted_app_25
+  -untrusted_app_27
+  -untrusted_app_29
+  -untrusted_app_30
+  -untrusted_app_32
+} apk_data_file:file { watch watch_reads };
